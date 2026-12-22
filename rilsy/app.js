@@ -40,6 +40,17 @@
     a.addEventListener('click', function (e) { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); otkryt(i); });
   });
 
+  // Медленная связь: берём лёгкую копию ролика (540 на 960, файл рядом с окончанием -l). Скорость узнаём по обложкам, которые уже пришли
+  function medlenno() {
+    var c = navigator.connection, luchshe = 0;
+    if (c && c.saveData) return true;
+    try { performance.getEntriesByType('resource').forEach(function (e) { var ms = e.responseEnd - e.responseStart; if (/\.webp/.test(e.name) && e.transferSize > 12000 && ms > 0) luchshe = Math.max(luchshe, e.transferSize * 8 / ms); }); } catch (e) {}
+    return luchshe ? luchshe < 5000 : innerWidth < 700 || !!c && c.downlink < 3;   // килобиты в секунду; не узнали, значит на телефоне лёгкая
+  }
+  var legko = false, sMesta = 0;
+  function adres(i) { var h = works[i].querySelector('.cover').href; return legko ? h.replace(/\.mp4$/, '-l.mp4') : h; }
+  function naLegkuyu() { sMesta = v.currentTime; legko = true; v.className = ''; sl[cur].classList.add('gruzit'); v.src = adres(cur); igrat(); }
+
   function vysota() { return lenta.clientHeight || 1; }
   function igrat() {
     var p = v.play();
@@ -57,7 +68,8 @@
     v.className = ''; skach.style.transform = ide.style.transform = 'scaleX(0)';
     sl[i].firstElementChild.insertBefore(v, sl[i].querySelector('.gruz'));
     v.muted = besZvuka; znak();
-    v.src = works[i].querySelector('.cover').href;
+    if (!legko) legko = medlenno();
+    sMesta = 0; v.src = adres(i);
     tGruz = setTimeout(function () { sl[cur].classList.add('gruzit'); }, 350);
     igrat();
     schet.textContent = (i + 1) + ' из ' + sl.length;
@@ -111,8 +123,11 @@
   document.getElementById('dalshe').addEventListener('click', function () { k(cur + 1); });
   zvuk.addEventListener('click', function () { v.muted = besZvuka = !v.muted; znak(); if (v.paused) pauza(); });
 
+  v.addEventListener('loadedmetadata', function () { if (sMesta) { v.currentTime = sMesta; sMesta = 0; } });
   v.addEventListener('playing', function () { clearTimeout(tGruz); v.className = 'on'; if (sl[cur]) sl[cur].classList.remove('gruzit', 'stoit'); });
-  v.addEventListener('waiting', function () { clearTimeout(tGruz); tGruz = setTimeout(function () { if (sl[cur]) sl[cur].classList.add('gruzit'); }, 350); });
+  v.addEventListener('waiting', function () {
+    if (!legko && cur >= 0 && v.currentTime > .3 && !v.seeking) return naLegkuyu();   // встал посреди показа: связь не тянет
+    clearTimeout(tGruz); tGruz = setTimeout(function () { if (sl[cur]) sl[cur].classList.add('gruzit'); }, 350); });
   v.addEventListener('error', function () { if (cur < 0 || !v.getAttribute('src')) return; clearTimeout(tGruz); sl[cur].classList.remove('gruzit'); sl[cur].classList.add('ne-vyshlo'); });
   function polosa() { if (!v.duration) return; if (v.buffered.length) skach.style.transform = 'scaleX(' + v.buffered.end(v.buffered.length - 1) / v.duration + ')'; ide.style.transform = 'scaleX(' + v.currentTime / v.duration + ')'; }
   v.addEventListener('timeupdate', polosa); v.addEventListener('progress', polosa);

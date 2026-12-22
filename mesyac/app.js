@@ -2,6 +2,9 @@
 (() => {
   const $ = id => document.getElementById(id), M = window.MES, tiho = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // адрес с ?svoj: сумма своя, поэтому и рилсы открываем без прайса
+  if (document.documentElement.classList.contains('svoj')) document.querySelectorAll('a[href$="/rilsy/"]').forEach(a => { a.href += '?svoj'; });
+
   // переключатель «сетка / календарь»
   const vkl = [$('t1'), $('t2')], pan = [$('setka'), $('kalendar')];
   const pokaz = n => vkl.forEach((b, i) => { const da = i === n; b.setAttribute('aria-selected', da); b.tabIndex = da ? 0 : -1; pan[i].hidden = !da; });
