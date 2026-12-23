@@ -44,6 +44,11 @@ $$('.ser').forEach(f=>{const im=$$('.ram img',f),h=$$('.hod i',f),o=$('.opr',f);
 // кадр и обложка: граница один раз сама проходит по кадру
 {const r=$('#sravn'),i=$('input',r),st=v=>{r.style.setProperty('--x',v+'%');r.classList.toggle('kr1',v<26);r.classList.toggle('kr2',v>70);i.value=v};let ruka=false;st(88);
 i.addEventListener('input',()=>{ruka=true;st(+i.value)});
+// Safari на iPhone двигает ползунок, только если взяться ровно за его кружок, а он здесь невидимый: там ведём границу сами, с любого места картинки
+if(window.CSS&&CSS.supports('-webkit-touch-callout','none')){let id=null,x0=0,ved=false;i.style.pointerEvents='none';const po=e=>{const q=r.getBoundingClientRect();ruka=true;st(Math.min(96,Math.max(4,(e.clientX-q.left)/q.width*100)))};
+r.addEventListener('pointerdown',e=>{if(id===null){id=e.pointerId;x0=e.clientX;ved=false}});
+r.addEventListener('pointermove',e=>{if(e.pointerId!==id||!ved&&Math.abs(e.clientX-x0)<6)return;ved=true;po(e)});
+r.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;id=null;if(!ved)po(e)});r.addEventListener('dragstart',e=>e.preventDefault());r.addEventListener('pointercancel',e=>{if(e.pointerId===id)id=null})}
 const v=new IntersectionObserver(z=>{if(!z[0].isIntersecting)return;v.disconnect();if(tiho)return st(8);const t0=performance.now()+500,sh=t=>{if(ruka)return;const k=Math.min(1,Math.max(0,(t-t0)/1700)),e=1-Math.pow(1-k,3);st(Math.round((88-80*e)*10)/10);if(k<1)requestAnimationFrame(sh)};requestAnimationFrame(sh)},{threshold:.35});v.observe(r)}
 
 // настоящие ролики играют, пока видны
