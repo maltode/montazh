@@ -1,61 +1,53 @@
-// Пример месяца: сетка и календарь, окно с обложкой, карусель, сторис
-(() => {
-  const $ = id => document.getElementById(id), M = window.MES, tiho = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Полки, окно с обложкой, ленты каруселей, сторис с опросом, ползунок «кадр и обложка»
+const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)],M=window.MES,tiho=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const kuda=e=>e.scrollIntoView({behavior:tiho?'instant':'smooth',block:'start'});
 
-  // адрес с ?svoj: сумма своя, поэтому и рилсы открываем без прайса
-  if (document.documentElement.classList.contains('svoj')) document.querySelectorAll('a[href$="/rilsy/"]').forEach(a => { a.href += '?svoj'; });
+// живые обложки: оживают один раз на виду, под мышью и под пальцем
+const zhit=b=>{const v=$('video',b);if(!v||tiho)return;if(!v.src)v.src=v.dataset.src;v.currentTime=0;v.play().then(()=>b.classList.add('zh')).catch(()=>{});v.onended=()=>b.classList.remove('zh')};
+const vid=new IntersectionObserver(z=>z.forEach(q=>{if(q.isIntersecting){vid.unobserve(q.target);setTimeout(zhit,500,q.target)}}),{threshold:.8});
+$$('.pr').forEach(b=>{if(!$('video',b))return;vid.observe(b);b.addEventListener('pointerenter',()=>zhit(b));b.addEventListener('touchstart',()=>zhit(b),{passive:true})});
 
-  // переключатель «сетка / календарь»
-  const vkl = [$('t1'), $('t2')], pan = [$('setka'), $('kalendar')];
-  const pokaz = n => vkl.forEach((b, i) => { const da = i === n; b.setAttribute('aria-selected', da); b.tabIndex = da ? 0 : -1; pan[i].hidden = !da; });
-  vkl.forEach((b, i) => { b.onclick = () => pokaz(i); b.onkeydown = e => { if (/Arrow(Left|Right)/.test(e.key)) { pokaz(1 - i); vkl[1 - i].focus(); } }; });
+// нижние полки грузятся, когда до них недалеко
+const dal=new IntersectionObserver(z=>z.forEach(q=>{if(q.isIntersecting){q.target.src=q.target.dataset.src;dal.unobserve(q.target)}}),{rootMargin:'900px'});$$('img[data-src]').forEach(i=>dal.observe(i));
 
-  // окно с обложкой: кнопка «назад» в телефоне закрывает его, а не страницу
-  const ok = $('okno'), oi = $('oi'); let nom = 0;
-  const zapolnit = i => {
-    nom = i; const m = M[i];
-    $('od').textContent = m.t[0].toUpperCase() + m.t.slice(1) + ', день ' + m.d;
-    $('oc').textContent = 'неделя ' + m.n + ', ' + ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'][(m.d - 1) % 7];
-    oi.width = m.v === 'k' ? 864 : 720; oi.height = m.v === 'k' ? 1080 : 1280;
-    oi.style.background = 'center/cover url(img/' + m.m + '.webp)';
-    oi.removeAttribute('src'); oi.src = 'img/' + m.b + '.webp'; oi.alt = 'Обложка: ' + m.z;
-    $('oz').textContent = m.z; $('oft').textContent = m.f && '«' + m.f.replace(/\.$/, '') + '»'; $('of').hidden = !m.f;
-    $('os').textContent = m.v === 'r' ? 'О чём ролик' : 'Что внутри'; $('oo').textContent = m.o;
-    $('oet').textContent = m.k; $('oe').hidden = !m.k;
-    const c = { k1: ['Листать все 8 слайдов', 'karusel'], s1: ['Смотреть все 4 кадра', 'storis'] }[m.m.slice(0, 2)];
-    $('ol').hidden = !c; if (c) { $('ol').textContent = c[0]; $('ol').dataset.k = c[1]; }
-    $('ov2').hidden = m.v !== 'r'; $('on').disabled = i === 0; $('op').disabled = i === M.length - 1; document.querySelector('.ot').scrollTop = 0;
-  };
-  const otkryt = i => { zapolnit(i); if (!ok.open) { ok.showModal(); history.pushState({ okno: 1 }, ''); } };
-  const zakryt = () => { if (history.state && history.state.okno) history.back(); else ok.close(); };
-  addEventListener('popstate', () => { if (ok.open) ok.close(); });
-  document.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => otkryt(+b.dataset.i)));
-  $('ox').onclick = zakryt; ok.addEventListener('cancel', e => { e.preventDefault(); zakryt(); });
-  ok.addEventListener('click', e => { if (e.target === ok) zakryt(); });
-  const shag = d => { const n = nom + d; if (n >= 0 && n < M.length) zapolnit(n); };
-  $('on').onclick = () => shag(-1); $('op').onclick = () => shag(1);
-  $('ol').onclick = () => { const k = $($('ol').dataset.k); zakryt(); setTimeout(() => k.scrollIntoView({ behavior: tiho ? 'auto' : 'smooth' }), 120); };
-  ok.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') shag(-1); if (e.key === 'ArrowRight') shag(1); });
-  let x0, y0;
-  ok.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-  ok.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) shag(dx < 0 ? 1 : -1); }, { passive: true });
+// окно
+const okno=$('#okno');let n=0,otkuda=null;
+const pokaz=i=>{n=(i+M.length)%M.length;const x=M[n],r=x.t==='ролик',k=$('.ok');k.classList.toggle('shir',x.t==='карусель');k.textContent='';
+  if(x.id==='r01'||x.id==='r04'){const v=document.createElement('video');Object.assign(v,{src:`img/${x.id}.mp4`,poster:`img/${x.id}.webp`,muted:true,loop:true,playsInline:true,autoplay:!tiho});k.append(v)}
+  else{const m=new Image();const pol={k1:'k1-m',k2:'k2-m',s1:'s1-1',s2:'s2-1'};m.src=`img/${pol[x.id]||x.id}.webp`;m.alt=x.z;k.append(m)}
+  $('#od').textContent=`День ${x.d}, ${x.dn}. ${x.t[0].toUpperCase()+x.t.slice(1)}`;$('#oz').textContent=x.z;$('#of').hidden=!x.f;$('#oft').textContent=x.f&&`«${x.f}»`;$('#oop').textContent=x.o;$('#oe').hidden=!x.k;$('#oet').textContent=x.k;$('#oc').textContent=`${n+1} из ${M.length}`;$('.ov').scrollTop=0};
+const CELO={k1:'#k1',k2:'#k2',s1:'#storis',s2:'#storis'};
+const shag=d=>{let i=n;do i=(i+d+M.length)%M.length;while(CELO[M[i].id]);pokaz(i)};
+$$('.pr').forEach(b=>b.addEventListener('click',()=>{const x=M[b.dataset.i];if(CELO[x.id]){kuda($(CELO[x.id]));if(x.id[0]==='s')$('#'+x.id).scrollIntoView({inline:'start',block:'nearest'});return}
+  otkuda=b;pokaz(+b.dataset.i);okno.showModal();document.documentElement.style.overflow='hidden';history.pushState({okno:1},'')}));
+const zakryt=()=>{if(okno.open)okno.close()};
+okno.addEventListener('close',()=>{document.documentElement.style.overflow='';$('.ok').textContent='';if(history.state?.okno)history.back();otkuda?.focus({preventScroll:true})});
+addEventListener('popstate',zakryt);
+$('#ox').onclick=zakryt;$('#ox').addEventListener('touchend',e=>{e.preventDefault();zakryt()});okno.addEventListener('click',e=>{if(e.target===okno)zakryt()});
+$('#onz').onclick=()=>shag(-1);$('#ovp').onclick=()=>shag(1);
+okno.addEventListener('keydown',e=>{if(e.key==='ArrowRight')shag(1);if(e.key==='ArrowLeft')shag(-1)});
+let tx=0,ty=0;okno.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+okno.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-tx;if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(t.clientY-ty))shag(dx<0?1:-1)},{passive:true});
 
-  // карусель: палец, кнопки, счёт
-  const L = $('lenta'), sl = [...L.children]; let kt = 0;
-  const vid = () => { const krai = L.scrollLeft + L.clientWidth >= L.scrollWidth - 4, s = sl[1].offsetLeft - sl[0].offsetLeft; kt = krai ? sl.length - 1 : Math.min(sl.length - 1, Math.round(L.scrollLeft / s)); $('ks').textContent = (kt + 1) + ' из ' + sl.length; $('kn').disabled = kt === 0; $('kv').disabled = krai; };
-  const k = d => L.scrollTo({ left: (sl[1].offsetLeft - sl[0].offsetLeft) * Math.max(0, kt + d), behavior: tiho ? 'auto' : 'smooth' });
-  L.addEventListener('scroll', vid, { passive: true }); $('kn').onclick = () => k(-1); $('kv').onclick = () => k(1);
+// ленты каруселей: пальцем, мышью, стрелками
+$$('.ruch').forEach(r=>{const l=$('#'+r.dataset.l),[a,b]=$$('button',r),s=$('span',r),N=l.children.length,w=()=>l.children[0].offsetWidth,g=()=>l.scrollLeft>=l.scrollWidth-l.clientWidth-4?N-1:Math.min(N-1,Math.round(l.scrollLeft/w()));
+  const vid=()=>{const i=g();s.textContent=`${i+1} из ${N}`;a.disabled=l.scrollLeft<4;b.disabled=i===N-1};
+  l.addEventListener('scroll',()=>requestAnimationFrame(vid),{passive:true});const id=d=>l.scrollBy({left:d*w(),behavior:tiho?'instant':'smooth'});a.onclick=()=>id(-1);b.onclick=()=>id(1);
+  let x0=null,s0=0;l.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){x0=e.clientX;s0=l.scrollLeft;l.classList.add('tyan')}});addEventListener('pointermove',e=>{if(x0!==null)l.scrollLeft=s0-(e.clientX-x0)});addEventListener('pointerup',()=>{if(x0!==null){x0=null;l.classList.remove('tyan')}});vid()});
 
-  // сторис: только по касанию, сами не идут
-  const pol = [...document.querySelectorAll('.pol i')], hod = [...$('shod').children], kadr = $('skadr'); let st = 0;
-  const kadry = n => {
-    st = Math.max(0, Math.min(3, n)); kadr.src = 'img/s1-' + (st + 1) + '.webp'; kadr.alt = window.STR[st];
-    pol.forEach((p, i) => p.classList.toggle('da', i <= st)); hod.forEach((h, i) => h.classList.toggle('da', i === st));
-    $('zan').textContent = st === 3 ? 'Заново' : 'Дальше';
-    if (st < 3) new Image().src = 'img/s1-' + (st + 2) + '.webp';
-  };
-  const dalshe = () => kadry(st === 3 ? 0 : st + 1);
-  $('sv').onclick = dalshe; $('zan').onclick = dalshe; $('sn').onclick = () => kadry(st - 1);
-  pol[0].classList.add('da'); hod[0].classList.add('da');
-  new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { new Image().src = 'img/s1-2.webp'; o.disconnect(); } }).observe($('tel'));
-})();
+// сторис
+$$('.ser').forEach(f=>{const im=$$('.ram img',f),h=$$('.hod i',f),o=$('.opr',f);let k=0;
+  const p=d=>{k=(k+d+4)%4;im.forEach((m,i)=>m.hidden=i!==k);h.forEach((e,i)=>e.classList.toggle('da',i<=k));if(o)o.hidden=k!==0};
+  $('.vp',f).onclick=()=>p(1);$('.nz',f).onclick=()=>p(k?-1:0);
+  if(o)$$('button',o).forEach(b=>b.onclick=()=>{$$('button',o).forEach(q=>{q.style.setProperty('--p',q.dataset.p/100);$('em',q).textContent=q.dataset.p+' %';q.classList.toggle('moj',q===b)});if(!o.classList.contains('vse')){o.classList.add('vse');$('p',o).textContent='Проценты для примера'}})});
+
+// кадр и обложка: граница один раз сама проходит по кадру
+{const r=$('#sravn'),i=$('input',r),st=v=>{r.style.setProperty('--x',v+'%');r.classList.toggle('kr1',v<26);r.classList.toggle('kr2',v>70);i.value=v};let ruka=false;st(88);
+i.addEventListener('input',()=>{ruka=true;st(+i.value)});
+const v=new IntersectionObserver(z=>{if(!z[0].isIntersecting)return;v.disconnect();if(tiho)return st(8);const t0=performance.now()+500,sh=t=>{if(ruka)return;const k=Math.min(1,Math.max(0,(t-t0)/1700)),e=1-Math.pow(1-k,3);st(Math.round((88-80*e)*10)/10);if(k<1)requestAnimationFrame(sh)};requestAnimationFrame(sh)},{threshold:.35});v.observe(r)}
+
+// настоящие ролики играют, пока видны
+const igr=new IntersectionObserver(z=>z.forEach(({target:v,isIntersecting:b})=>{if(!b)return v.pause();if(tiho)return;if(!v.src)v.src=v.dataset.src;v.play().catch(()=>{})}),{threshold:.5});const post=new IntersectionObserver(z=>z.forEach(({target:v,isIntersecting:b})=>{if(b){v.poster=v.dataset.p;post.unobserve(v)}}),{rootMargin:'40px'});$$('.rilsy video').forEach(v=>{igr.observe(v);post.observe(v)});
+
+// страница без цен ведёт на рилсы тоже без цен
+if(document.documentElement.classList.contains('svoj'))$$('a[href*="/montazh/rilsy/"]').forEach(a=>{a.search='?svoj'});
