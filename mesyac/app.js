@@ -19,7 +19,7 @@ const pokaz=i=>{n=(i+M.length)%M.length;const x=M[n],r=x.t==='ролик',k=$('.
 const CELO={k1:'#k1',k2:'#k2',s1:'#storis',s2:'#storis'};
 const shag=d=>{let i=n;do i=(i+d+M.length)%M.length;while(CELO[M[i].id]);pokaz(i)};
 $$('.pr').forEach(b=>b.addEventListener('click',()=>{const x=M[b.dataset.i];if(CELO[x.id]){kuda($(CELO[x.id]));if(x.id[0]==='s')$('#'+x.id).scrollIntoView({inline:'start',block:'nearest'});return}
-  otkuda=b;pokaz(+b.dataset.i);okno.showModal();document.documentElement.style.overflow='hidden';history.pushState({okno:1},'')}));
+  otkuda=b;pokaz(+b.dataset.i);okno.showModal();document.documentElement.style.overflow='hidden';history.scrollRestoration='manual';history.pushState({okno:1},'')}));
 const zakryt=()=>{if(okno.open)okno.close()};
 okno.addEventListener('close',()=>{document.documentElement.style.overflow='';$('.ok').textContent='';if(history.state?.okno)history.back();otkuda?.focus({preventScroll:true})});
 addEventListener('popstate',zakryt);
@@ -51,8 +51,32 @@ r.addEventListener('pointermove',e=>{if(e.pointerId!==id||!ved&&Math.abs(e.clien
 r.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;id=null;if(!ved)po(e)});r.addEventListener('dragstart',e=>e.preventDefault());r.addEventListener('pointercancel',e=>{if(e.pointerId===id)id=null})}
 const v=new IntersectionObserver(z=>{if(!z[0].isIntersecting)return;v.disconnect();if(tiho)return st(8);const t0=performance.now()+500,sh=t=>{if(ruka)return;const k=Math.min(1,Math.max(0,(t-t0)/1700)),e=1-Math.pow(1-k,3);st(Math.round((88-80*e)*10)/10);if(k<1)requestAnimationFrame(sh)};requestAnimationFrame(sh)},{threshold:.35});v.observe(r)}
 
-// настоящие ролики играют, пока видны
-const igr=new IntersectionObserver(z=>z.forEach(({target:v,isIntersecting:b})=>{if(!b)return v.pause();if(tiho)return;if(!v.src)v.src=v.dataset.src;v.play().catch(()=>{})}),{threshold:.5});const post=new IntersectionObserver(z=>z.forEach(({target:v,isIntersecting:b})=>{if(b){v.poster=v.dataset.p;post.unobserve(v)}}),{rootMargin:'40px'});$$('.rilsy video').forEach(v=>{igr.observe(v);post.observe(v)});
+// Reels: без звука играют, пока видны; нажали, тот же ролик идёт с начала целиком и со звуком.
+// Пока один звучит, соседние стоят: не отвлекают и не грузят телефон
+{let akt=null;const RP='../rilsy/media/',tz=v=>{if(tiho)return;if(!v.src)v.src=v.dataset.src;v.muted=true;v.play().catch(()=>{})};
+const imya=(b,s)=>b.setAttribute('aria-label',b.getAttribute('aria-label').replace(/^[^:]+/,s));
+const vse=()=>$$('.rl').forEach(b=>{if(b.dataset.vid)tz($('video',b))});
+const stop=(b,dal)=>{if(!b)return;const v=$('video',b);akt=null;b.classList.remove('akt','igr');b.style.setProperty('--h',0);imya(b,'Включить со звуком');v.pause();v.loop=true;v.muted=true;v.src=v.dataset.src;if(!dal)vse()};
+const pusk=b=>{const v=$('video',b);stop(akt,1);$$('.rl video').forEach(e=>e.pause());akt=b;v.src=RP+b.dataset.r+'-l.mp4';v.loop=false;v.muted=false;b.classList.add('akt');v.play().catch(()=>{})};
+$$('.rl').forEach(b=>{const v=$('video',b);b.onclick=()=>{if(akt!==b)pusk(b);else if(v.paused)v.play().catch(()=>{});else v.pause()};
+  v.addEventListener('playing',()=>{if(akt===b){b.classList.add('igr');imya(b,'Пауза')}});
+  v.addEventListener('pause',()=>{if(akt===b){b.classList.remove('igr');imya(b,'Дальше')}});
+  v.addEventListener('timeupdate',()=>{if(akt===b&&v.duration)b.style.setProperty('--h',v.currentTime/v.duration)});
+  v.addEventListener('ended',()=>{if(akt===b)stop(b)})});
+const igr=new IntersectionObserver(z=>z.forEach(({target:b,isIntersecting:d})=>{const v=$('video',b);b.dataset.vid=d?1:'';if(akt===b){if(!d)stop(b)}else if(d&&!akt)tz(v);else v.pause()}),{threshold:.4});
+const post=new IntersectionObserver(z=>z.forEach(({target:b,isIntersecting:d})=>{if(d){const v=$('video',b);v.poster=v.dataset.p;post.unobserve(b)}}),{rootMargin:'400px'});
+$$('.rl').forEach(b=>{igr.observe(b);post.observe(b)});
+const pv=$('.p-r video');new IntersectionObserver(([q])=>{if(q.isIntersecting)tz(pv);else pv.pause()},{threshold:.3}).observe(pv)}
+
+// плашки и полоска ведут без #reels в адресе, а место на странице после закрытия окна не меняется
+$$('.pk1,.lenta3 a,.mes').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();kuda($(a.getAttribute('href')))}));
+addEventListener('popstate',()=>setTimeout(()=>{if(!okno.open)history.scrollRestoration='auto'},300));
+
+// полоска разделов: появляется, когда плашки ушли вверх, и подсвечивает раздел на экране
+{const l=$('#lenta3'),A=$$('a',l),R=A.map(a=>$(a.getAttribute('href'))),vb=$('#vybor');let zh=false;
+const mera=()=>{zh=false;const d=vb.getBoundingClientRect().bottom<40,y=innerHeight*.4;l.classList.toggle('vid',d);l.inert=!d;
+  R.forEach((e,i)=>{const r=e.getBoundingClientRect();if(r.top<=y&&r.bottom>y)A[i].setAttribute('aria-current','true');else A[i].removeAttribute('aria-current')})};
+const z=()=>{if(!zh){zh=true;requestAnimationFrame(mera)}};addEventListener('scroll',z,{passive:true});addEventListener('resize',z);mera()}
 
 // страница без цен ведёт на рилсы тоже без цен
 if(document.documentElement.classList.contains('svoj'))$$('a[href*="/montazh/rilsy/"]').forEach(a=>{a.search='?svoj'});
